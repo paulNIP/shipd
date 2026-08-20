@@ -53,6 +53,23 @@ class Order extends Model
         return $this->belongsTo(User::class, 'assign_delivery_boy', 'id');
     }
 
+    /**
+     * Orders a delivery boy is allowed to see and work on: assigned to them and
+     * belonging to the one seller they are bound to. A delivery boy with no
+     * seller binding handles nothing, so the scope matches no rows at all.
+     */
+    public function scopeForDeliveryBoy($query, $delivery_boy_user_id)
+    {
+        $seller_id = DeliveryBoy::seller_id_of($delivery_boy_user_id);
+
+        if ($seller_id === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('assign_delivery_boy', $delivery_boy_user_id)
+            ->where('seller_id', $seller_id);
+    }
+
     public function proxy_cart_reference_id()
     {
         return $this->hasMany(ProxyPayment::class)->select('reference_id');

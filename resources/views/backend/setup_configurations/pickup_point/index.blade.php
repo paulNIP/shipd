@@ -35,6 +35,7 @@
                     <th data-breakpoints="lg" width="10%">#</th>
                     <th>{{translate('Name')}}</th>
                     <th data-breakpoints="lg">{{translate('Manager')}}</th>
+                    <th data-breakpoints="lg">{{translate('Owner')}}</th>
                     <th data-breakpoints="lg">{{translate('Location')}}</th>
                     <th data-breakpoints="lg">{{translate('Pickup Station Contact')}}</th>
                     <th>{{translate('Status')}}</th>
@@ -53,6 +54,13 @@
                                 {{ translate('No Manager') }}
                             </div></td>
                         @endif
+                        <td>
+                            @if ($pickup_point->seller)
+                                {{ $pickup_point->seller->name }}
+                            @else
+                                <span class="text-muted">{{ translate('In-house') }}</span>
+                            @endif
+                        </td>
                         <td>{{$pickup_point->getTranslation('address')}}</td>
                         <td>{{$pickup_point->phone}}</td>
                         <td>

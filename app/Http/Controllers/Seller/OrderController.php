@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Models\Order;
+use App\Models\DeliveryBoy;
 use App\Models\ProductStock;
 use App\Models\SmsTemplate;
 use App\Models\User;
@@ -62,11 +63,61 @@ class OrderController extends Controller
         $order_shipping_address = json_decode($order->shipping_address);
         $delivery_boys = User::where('city', $order_shipping_address->city)
             ->where('user_type', 'delivery_boy')
+            ->whereIn('id', DeliveryBoy::forSeller(Auth::user()->id)->pluck('user_id'))
             ->get();
 
         $order->viewed = 1;
         $order->save();
         return view('seller.orders.show', compact('order', 'delivery_boys'));
+    }
+
+    /**
+     * A seller dispatches one of their own delivery boys to one of their own
+     * orders. Both halves are checked here: the order has to belong to the
+     * seller, and the delivery boy has to be bound to that same seller.
+     */
+    public function assign_delivery_boy(Request $request)
+    {
+        if (!addon_is_activated('delivery_boy')) {
+            return 0;
+        }
+
+        $order = Order::findOrFail($request->order_id);
+
+        if ((int) $order->seller_id !== (int) Auth::user()->id) {
+            return 0;
+        }
+
+        if (!DeliveryBoy::may_be_assigned_to($request->delivery_boy, $order)) {
+            return 0;
+        }
+
+        $order->assign_delivery_boy = $request->delivery_boy;
+        $order->delivery_history_date = date("Y-m-d H:i:s");
+        $order->save();
+
+        $delivery_history = \App\Models\DeliveryHistory::where('order_id', $order->id)
+            ->where('delivery_status', $order->delivery_status)
+            ->first();
+
+        if (empty($delivery_history)) {
+            $delivery_history = new \App\Models\DeliveryHistory;
+
+            $delivery_history->order_id = $order->id;
+            $delivery_history->delivery_status = $order->delivery_status;
+            $delivery_history->payment_type = $order->payment_type;
+        }
+        $delivery_history->delivery_boy_id = $request->delivery_boy;
+        $delivery_history->save();
+
+        if (addon_is_activated('otp_system') && SmsTemplate::where('identifier', 'assign_delivery_boy')->first()->status == 1) {
+            try {
+                SmsUtility::assign_delivery_boy($order->delivery_boy->phone, $order->code);
+            } catch (\Exception $e) {
+            }
+        }
+
+        return 1;
     }
 
     // Update Delivery Status

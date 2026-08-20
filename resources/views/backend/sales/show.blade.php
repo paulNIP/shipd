@@ -15,29 +15,33 @@
                     $payment_status = $order->payment_status;
                     $admin_user_id = App\Models\User::where('user_type', 'admin')->first()->id;
                 @endphp
+                <!--Assign Delivery Boy-->
+                @if (addon_is_activated('delivery_boy'))
+                    <div class="col-md-3 ml-auto">
+                        <label for="assign_deliver_boy">{{ translate('Assign Deliver Boy') }}</label>
+                        @if (($delivery_status == 'pending' || $delivery_status == 'confirmed' || $delivery_status == 'picked_up') && auth()->user()->can('assign_delivery_boy_for_orders'))
+                            <select class="form-control aiz-selectpicker" data-live-search="true"
+                                data-minimum-results-for-search="Infinity" id="assign_deliver_boy">
+                                <option value="">{{ translate('Select Delivery Boy') }}</option>
+                                @if (count($delivery_boys) == 0)
+                                    <option value="" disabled>
+                                        {{ translate('No delivery boy assigned to this seller in this city') }}
+                                    </option>
+                                @endif
+                                @foreach ($delivery_boys as $delivery_boy)
+                                    <option value="{{ $delivery_boy->id }}"
+                                        @if ($order->assign_delivery_boy == $delivery_boy->id) selected @endif>
+                                        {{ $delivery_boy->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        @else
+                            <input type="text" class="form-control" value="{{ optional($order->delivery_boy)->name }}"
+                                disabled>
+                        @endif
+                    </div>
+                @endif
                 @if ($order->seller_id == $admin_user_id || get_setting('product_manage_by_admin') == 1)
-
-                    <!--Assign Delivery Boy-->
-                    @if (addon_is_activated('delivery_boy'))
-                        <div class="col-md-3 ml-auto">
-                            <label for="assign_deliver_boy">{{ translate('Assign Deliver Boy') }}</label>
-                            @if (($delivery_status == 'pending' || $delivery_status == 'confirmed' || $delivery_status == 'picked_up') && auth()->user()->can('assign_delivery_boy_for_orders'))
-                                <select class="form-control aiz-selectpicker" data-live-search="true"
-                                    data-minimum-results-for-search="Infinity" id="assign_deliver_boy">
-                                    <option value="">{{ translate('Select Delivery Boy') }}</option>
-                                    @foreach ($delivery_boys as $delivery_boy)
-                                        <option value="{{ $delivery_boy->id }}"
-                                            @if ($order->assign_delivery_boy == $delivery_boy->id) selected @endif>
-                                            {{ $delivery_boy->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            @else
-                                <input type="text" class="form-control" value="{{ optional($order->delivery_boy)->name }}"
-                                    disabled>
-                            @endif
-                        </div>
-                    @endif
 
                     <div class="col-md-3 ml-auto">
                         <label for="update_payment_status">{{ translate('Payment Status') }}</label>
@@ -368,7 +372,11 @@
                 order_id: order_id,
                 delivery_boy: delivery_boy
             }, function(data) {
-                AIZ.plugins.notify('success', '{{ translate('Delivery boy has been assigned') }}');
+                if (data == 1) {
+                    AIZ.plugins.notify('success', '{{ translate('Delivery boy has been assigned') }}');
+                } else {
+                    AIZ.plugins.notify('danger', '{{ translate('This delivery boy does not belong to the seller of this order') }}');
+                }
             });
         });
         $('#update_delivery_status').on('change', function() {

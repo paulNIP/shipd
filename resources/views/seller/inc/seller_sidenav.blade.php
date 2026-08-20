@@ -176,6 +176,63 @@
                         <span class="aiz-side-nav-text">{{ translate('Orders') }}</span>
                     </a>
                 </li>
+                @if (get_setting('pickup_point') == 1)
+                    <li class="aiz-side-nav-item">
+                        <a href="{{ route('seller.pickup-points.index') }}"
+                            class="aiz-side-nav-link {{ areActiveRoutes(['seller.pickup-points.index', 'seller.pickup-points.create', 'seller.pickup-points.edit']) }}">
+                            <i class="las la-map-marker aiz-side-nav-icon"></i>
+                            <span class="aiz-side-nav-text">{{ translate('Pickup Locations') }}</span>
+                        </a>
+                    </li>
+                @endif
+                @if (addon_is_activated('delivery_boy'))
+                    <li class="aiz-side-nav-item">
+                        <a href="#" class="aiz-side-nav-link">
+                            <i class="las la-shipping-fast aiz-side-nav-icon"></i>
+                            <span class="aiz-side-nav-text">{{ translate('Delivery Boy') }}</span>
+                            <span class="aiz-side-nav-arrow"></span>
+                        </a>
+                        <!--Submenu-->
+                        <ul class="aiz-side-nav-list level-2">
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('seller.delivery-boys.index') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['seller.delivery-boys.index', 'seller.delivery-boys.show', 'seller.delivery-boys.edit']) }}">
+                                    <span class="aiz-side-nav-text">{{ translate('All Delivery Boy') }}</span>
+                                </a>
+                            </li>
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('seller.delivery-boys.create') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['seller.delivery-boys.create']) }}">
+                                    <span class="aiz-side-nav-text">{{ translate('Add Delivery Boy') }}</span>
+                                </a>
+                            </li>
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('seller.delivery-boys.payment-histories') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['seller.delivery-boys.payment-histories']) }}">
+                                    <span class="aiz-side-nav-text">{{ translate('Payment Histories') }}</span>
+                                </a>
+                            </li>
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('seller.delivery-boys.collection-histories') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['seller.delivery-boys.collection-histories']) }}">
+                                    <span class="aiz-side-nav-text">{{ translate('Collected Histories') }}</span>
+                                </a>
+                            </li>
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('seller.delivery-boys.cancel-request') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['seller.delivery-boys.cancel-request']) }}">
+                                    <span class="aiz-side-nav-text">{{ translate('Cancel Request') }}</span>
+                                </a>
+                            </li>
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('seller.delivery-boys.configuration') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['seller.delivery-boys.configuration']) }}">
+                                    <span class="aiz-side-nav-text">{{ translate('Configuration') }}</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                @endif
                 @if (addon_is_activated('refund_request'))
                     <li class="aiz-side-nav-item">
                         <a href="{{ route('seller.vendor_refund_request') }}"

@@ -130,7 +130,7 @@ class ShippingController extends Controller
                 $shop['carriers'] = seller_base_carrier_list($owner_id, $userId, $tempUserId, $shipping_info);
                 $shop['pickup_points'] = [];
                 if (get_setting('pickup_point') == 1) {
-                    $pickup_point_list = PickupPoint::where('pick_up_status', '=', 1)->get();
+                    $pickup_point_list = get_pickup_points_for_seller($owner_id);
                     $shop['pickup_points']  = PickupPointResource::collection($pickup_point_list);
                 }
                 $shops[] = $shop;

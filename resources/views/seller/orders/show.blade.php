@@ -16,6 +16,32 @@
                     $payment_status = $order->orderDetails->where('seller_id', Auth::user()->id)->first()->payment_status;
                 @endphp
                 @if (get_setting('product_manage_by_admin') == 0)
+                    <!--Assign Delivery Boy-->
+                    @if (addon_is_activated('delivery_boy'))
+                        <div class="col-md-3 ml-auto">
+                            <label for="assign_deliver_boy">{{ translate('Assign Deliver Boy') }}</label>
+                            @if ($delivery_status == 'pending' || $delivery_status == 'confirmed' || $delivery_status == 'picked_up')
+                                <select class="form-control aiz-selectpicker" data-live-search="true"
+                                    data-minimum-results-for-search="Infinity" id="assign_deliver_boy">
+                                    <option value="">{{ translate('Select Delivery Boy') }}</option>
+                                    @if (count($delivery_boys) == 0)
+                                        <option value="" disabled>
+                                            {{ translate('You have no delivery boy in this city') }}
+                                        </option>
+                                    @endif
+                                    @foreach ($delivery_boys as $delivery_boy)
+                                        <option value="{{ $delivery_boy->id }}"
+                                            @if ($order->assign_delivery_boy == $delivery_boy->id) selected @endif>
+                                            {{ $delivery_boy->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <input type="text" class="form-control" value="{{ optional($order->delivery_boy)->name }}"
+                                    disabled>
+                            @endif
+                        </div>
+                    @endif
                     <div class="col-md-3 ml-auto">
                         <label for="update_payment_status">{{ translate('Payment Status') }}</label>
                         @if (($order->payment_type == 'cash_on_delivery' || (addon_is_activated('offline_payment') == 1 && $order->manual_payment == 1)) && $payment_status == 'unpaid')
@@ -270,6 +296,22 @@
 
 @section('script')
     <script type="text/javascript">
+        $('#assign_deliver_boy').on('change', function() {
+            var order_id = {{ $order->id }};
+            var delivery_boy = $('#assign_deliver_boy').val();
+            $.post('{{ route('seller.orders.delivery-boy-assign') }}', {
+                _token: '{{ @csrf_token() }}',
+                order_id: order_id,
+                delivery_boy: delivery_boy
+            }, function(data) {
+                if (data == 1) {
+                    AIZ.plugins.notify('success', '{{ translate('Delivery boy has been assigned') }}');
+                } else {
+                    AIZ.plugins.notify('danger', '{{ translate('This delivery boy is not one of yours') }}');
+                }
+            });
+        });
+
         $('#update_delivery_status').on('change', function() {
             var order_id = {{ $order->id }};
             var status = $('#update_delivery_status').val();

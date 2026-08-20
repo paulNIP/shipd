@@ -26,6 +26,24 @@ class PickupPoint extends Model
     	return $this->belongsTo(Staff::class);
     }
 
+    /**
+     * The seller who owns this pickup point. Null means it belongs to the
+     * platform itself, which is how every pre-existing point is treated.
+     */
+    public function seller(){
+        return $this->belongsTo(User::class, 'seller_id');
+    }
+
+    public function scopeForSeller($query, $seller_id)
+    {
+        return $query->where('seller_id', $seller_id);
+    }
+
+    public function scopeOwnedByPlatform($query)
+    {
+        return $query->whereNull('seller_id');
+    }
+
     public function scopeIsActive($query)
     {
         return $query->where('pick_up_status', '1');

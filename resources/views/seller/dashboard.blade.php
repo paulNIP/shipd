@@ -617,7 +617,7 @@
                         },
                         ticks: {
                             fontColor: "#AFAFAF",
-                            fontFamily: 'Roboto',
+                            fontFamily: '"SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif',
                             fontSize: 10,
                             beginAtZero: true
                         },
@@ -628,7 +628,7 @@
                         },
                         ticks: {
                             fontColor: "#AFAFAF",
-                            fontFamily: 'Roboto',
+                            fontFamily: '"SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif',
                             fontSize: 10
                         },
                         barThickness: 7,

@@ -47,6 +47,24 @@
                     </div>
                 </div>
                 <div class="form-group row">
+                    <label class="col-sm-2 col-from-label" for="seller_id">
+                        {{translate('Seller')}} <span class="text-danger">*</span>
+                    </label>
+                    <div class="col-sm-10">
+                        <select class="form-control aiz-selectpicker" data-live-search="true" name="seller_id" id="seller_id" required>
+                            <option value="">{{translate('Select Seller')}}</option>
+                            @foreach ($sellers as $seller)
+                                <option value="{{ $seller->id }}" @if(old('seller_id') == $seller->id) selected @endif>
+                                    {{ $seller->name }}@if($seller->user_type == 'admin') ({{ translate('In-house') }})@endif
+                                </option>
+                            @endforeach
+                        </select>
+                        <small class="text-muted">
+                            {{ translate('This delivery boy will only receive orders of the selected seller.') }}
+                        </small>
+                    </div>
+                </div>
+                <div class="form-group row">
                     <label class="col-sm-2 col-from-label" for="password">
                         {{translate('Password')}} <span class="text-danger">*</span>
                     </label>

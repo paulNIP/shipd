@@ -8,6 +8,7 @@ use App\Models\DeliveryBoy;
 use App\Models\DeliveryBoyCollection;
 use App\Models\DeliveryBoyPayment;
 use App\Models\DeliveryHistory;
+use App\Models\SellerDeliveryConfig;
 use App\Models\Order;
 use App\Models\State;
 use App\Models\User;
@@ -42,7 +43,7 @@ class DeliveryBoyController extends Controller
     public function index(Request $request)
     {
         $sort_search = null;
-        $delivery_boys = DeliveryBoy::orderBy('created_at', 'desc');
+        $delivery_boys = DeliveryBoy::with('seller')->orderBy('created_at', 'desc');
 
         if ($request->has('search')) {
             $sort_search = $request->search;
@@ -67,7 +68,21 @@ class DeliveryBoyController extends Controller
     public function create()
     {
         $countries = Country::where('status', 1)->get();
-        return view('backend.delivery_boys.create', compact('countries'));
+        $sellers = $this->assignable_sellers();
+        return view('backend.delivery_boys.create', compact('countries', 'sellers'));
+    }
+
+    /**
+     * Sellers a delivery boy can be bound to. Admins are included because
+     * in-house orders carry the admin's id in orders.seller_id.
+     */
+    private function assignable_sellers()
+    {
+        return User::whereIn('user_type', ['admin', 'seller'])
+            ->where('banned', 0)
+            ->orderByRaw("FIELD(user_type, 'admin', 'seller')")
+            ->orderBy('name')
+            ->get();
     }
 
     /**
@@ -85,6 +100,7 @@ class DeliveryBoyController extends Controller
             'country_id'    => 'required',
             'state_id'       => 'required',
             'city_id'       => 'required',
+            'seller_id'     => 'required|exists:users,id',
         ]);
 
         $password = $request->password;
@@ -108,7 +124,8 @@ class DeliveryBoyController extends Controller
 
         $delivery_boy = new DeliveryBoy;
 
-        $delivery_boy->user_id = $user->id;
+        $delivery_boy->user_id   = $user->id;
+        $delivery_boy->seller_id = $request->seller_id;
         $delivery_boy->save();
 
         // delivery boy register emai to admin and deliver boy
@@ -142,8 +159,10 @@ class DeliveryBoyController extends Controller
         $states = State::where('status', 1)->get();
         $cities = City::where('status', 1)->get();
         $delivery_boy = User::findOrFail($id);
+        $sellers = $this->assignable_sellers();
+        $seller_id = DeliveryBoy::seller_id_of($delivery_boy->id);
 
-        return view('backend.delivery_boys.edit', compact('delivery_boy', 'countries', 'states', 'cities'));
+        return view('backend.delivery_boys.edit', compact('delivery_boy', 'countries', 'states', 'cities', 'sellers', 'seller_id'));
     }
 
     /**
@@ -164,6 +183,7 @@ class DeliveryBoyController extends Controller
             'country_id' => 'required',
             'state_id'   => 'required',
             'city_id'    => 'required',
+            'seller_id'  => 'required|exists:users,id',
         ]);
 
         $country = Country::where('id', $request->country_id)->first();
@@ -184,6 +204,8 @@ class DeliveryBoyController extends Controller
         }
 
         $delivery_boy->save();
+
+        DeliveryBoy::where('user_id', $delivery_boy->id)->update(['seller_id' => $request->seller_id]);
 
         flash(translate('Delivery Boy has been updated successfully'))->success();
         return back();
@@ -345,7 +367,7 @@ class DeliveryBoyController extends Controller
     {
         $order_query = Order::query();
         if (Auth::user()->user_type == 'delivery_boy') {
-            $order_query = $order_query->where('assign_delivery_boy', Auth::user()->id);
+            $order_query = $order_query->forDeliveryBoy(Auth::user()->id);
         }
         $order_query = $order_query->where('delivery_status', '!=', 'cancelled')->where('cancel_request', 1);
         $order_query = $order_query->paginate(10);
@@ -358,7 +380,7 @@ class DeliveryBoyController extends Controller
     {
         $order_query = Order::query();
         if (Auth::user()->user_type == 'delivery_boy') {
-            $order_query = $order_query->where('assign_delivery_boy', Auth::user()->id);
+            $order_query = $order_query->forDeliveryBoy(Auth::user()->id);
         }
         $order_query = $order_query->where('delivery_status', '!=', 'cancelled')->where('cancel_request', 1);
         $order_query = $order_query->paginate(10);
@@ -381,6 +403,11 @@ class DeliveryBoyController extends Controller
     public function order_detail($id)
     {
         $order = Order::findOrFail(decrypt($id));
+
+        if (!DeliveryBoy::handles_order(Auth::user()->id, $order)) {
+            abort(403);
+        }
+
         return view('delivery_boys.order_detail', compact('order'));
     }
 
@@ -393,7 +420,7 @@ class DeliveryBoyController extends Controller
     public function assigned_delivery()
     {
         $order_query = Order::query();
-        $order_query->where('assign_delivery_boy', Auth::user()->id);
+        $order_query->forDeliveryBoy(Auth::user()->id);
 
         $order_query->where(function ($query) {
             $query->where(function ($q) {
@@ -418,7 +445,7 @@ class DeliveryBoyController extends Controller
      */
     public function pickup_delivery()
     {
-        $pickup_deliveries = Order::where('assign_delivery_boy', Auth::user()->id)
+        $pickup_deliveries = Order::forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', 'picked_up')
             ->where('cancel_request', '0')
             ->paginate(10);
@@ -434,7 +461,7 @@ class DeliveryBoyController extends Controller
      */
     public function on_the_way_deliveries()
     {
-        $on_the_way_deliveries = Order::where('assign_delivery_boy', Auth::user()->id)
+        $on_the_way_deliveries = Order::forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', 'on_the_way')
             ->where('cancel_request', '0')
             ->paginate(10);
@@ -465,7 +492,7 @@ class DeliveryBoyController extends Controller
      */
     public function pending_delivery()
     {
-        $pending_deliveries = Order::where('assign_delivery_boy', Auth::user()->id)
+        $pending_deliveries = Order::forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', '!=', 'delivered')
             ->where('delivery_status', '!=', 'cancelled')
             ->where('cancel_request', '0')
@@ -482,7 +509,7 @@ class DeliveryBoyController extends Controller
      */
     public function cancelled_delivery()
     {
-        $cancelled_deliveries = Order::where('assign_delivery_boy', Auth::user()->id)
+        $cancelled_deliveries = Order::forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', 'cancelled')
             ->paginate(10);
 
@@ -523,6 +550,11 @@ class DeliveryBoyController extends Controller
     public function cancel_request($order_id)
     {
         $order = Order::findOrFail($order_id);
+
+        if (!DeliveryBoy::handles_order(Auth::user()->id, $order)) {
+            abort(403);
+        }
+
         $order->cancel_request = '1';
         $order->cancel_request_at = date("Y-m-d H:i:s");
         $order->save();
@@ -548,9 +580,13 @@ class DeliveryBoyController extends Controller
         if ($order->delivery_status == 'delivered') {
             $delivery_boy = DeliveryBoy::where('user_id', Auth::user()->id)->first();
 
-            if (get_setting('delivery_boy_payment_type') == 'commission') {
-                $delivery_history->earning      = get_setting('delivery_boy_commission');
-                $delivery_boy->total_earning   += get_setting('delivery_boy_commission');
+            // Pay terms come from the seller this delivery boy serves, falling
+            // back to the platform settings when that seller has set none.
+            $pay = SellerDeliveryConfig::for_delivery_boy(Auth::user()->id);
+
+            if ($pay['payment_type'] == 'commission') {
+                $delivery_history->earning      = $pay['commission'];
+                $delivery_boy->total_earning   += $pay['commission'];
             }
             if ($order->payment_type == 'cash_on_delivery') {
                 $delivery_history->collection    = $order->grand_total;

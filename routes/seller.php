@@ -70,10 +70,46 @@ Route::group(['namespace' => 'App\Http\Controllers\Seller', 'prefix' => 'seller'
         Route::get('/coupon/destroy/{id}', 'destroy')->name('coupon.destroy');
     });
 
+    //Pickup Points
+    Route::controller(PickupPointController::class)->group(function () {
+        Route::get('/pickup-points', 'index')->name('pickup-points.index');
+        Route::get('/pickup-points/create', 'create')->name('pickup-points.create');
+        Route::post('/pickup-points', 'store')->name('pickup-points.store');
+        Route::get('/pickup-points/{id}/edit', 'edit')->name('pickup-points.edit');
+        Route::post('/pickup-points/{id}/update', 'update')->name('pickup-points.update');
+        Route::get('/pickup-points/{id}/toggle-status', 'toggle_status')->name('pickup-points.toggle-status');
+        Route::get('/pickup-points/{id}/destroy', 'destroy')->name('pickup-points.destroy');
+    });
+
+    //Delivery Boy
+    Route::controller(DeliveryBoyController::class)->group(function () {
+        Route::get('/delivery-boys', 'index')->name('delivery-boys.index');
+        Route::get('/delivery-boys/create', 'create')->name('delivery-boys.create');
+        Route::post('/delivery-boys', 'store')->name('delivery-boys.store');
+        Route::get('/delivery-boys/{id}/edit', 'edit')->name('delivery-boys.edit');
+        Route::post('/delivery-boys/{id}/update', 'update')->name('delivery-boys.update');
+        Route::get('/delivery-boys/{id}/ban', 'ban')->name('delivery-boys.ban');
+
+        Route::get('/delivery-boy-payment-histories', 'payment_histories')->name('delivery-boys.payment-histories');
+        Route::get('/delivery-boy-collection-histories', 'collection_histories')->name('delivery-boys.collection-histories');
+        Route::get('/delivery-boy-cancel-requests', 'cancel_request_list')->name('delivery-boys.cancel-request');
+
+        Route::get('/delivery-boy-configuration', 'configuration')->name('delivery-boys.configuration');
+        Route::post('/delivery-boy-configuration', 'configuration_update')->name('delivery-boys.configuration.update');
+
+        Route::post('/delivery-boy/order-collection', 'order_collection_form')->name('delivery-boys.order-collection');
+        Route::post('/collection-from-delivery-boy', 'collection_from_delivery_boy')->name('delivery-boys.collect');
+        Route::post('/delivery-boy/delivery-earning', 'delivery_earning_form')->name('delivery-boys.delivery-earning');
+        Route::post('/paid-to-delivery-boy', 'paid_to_delivery_boy')->name('delivery-boys.pay');
+
+        Route::get('/delivery-boys/{id}', 'show')->name('delivery-boys.show');
+    });
+
     //Order
     Route::resource('orders', OrderController::class);
     Route::controller(OrderController::class)->group(function () {
         Route::post('/orders/update_delivery_status', 'update_delivery_status')->name('orders.update_delivery_status');
+        Route::post('/orders/assign-delivery-boy', 'assign_delivery_boy')->name('orders.delivery-boy-assign');
         Route::post('/orders/update_payment_status', 'update_payment_status')->name('orders.update_payment_status');
         
         // Order bulk export

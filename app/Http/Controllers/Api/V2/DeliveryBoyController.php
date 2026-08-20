@@ -10,6 +10,7 @@ use App\Http\Resources\V2\PurchaseHistoryCollection;
 use App\Http\Resources\V2\PurchaseHistoryItemsCollection;
 use App\Models\DeliveryBoy;
 use App\Models\DeliveryHistory;
+use App\Models\SellerDeliveryConfig;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\User;
@@ -30,20 +31,20 @@ class DeliveryBoyController extends Controller
     public function dashboard_summary($id)
     {
         $order_query = Order::query();
-        $order_query->where('assign_delivery_boy', $id);
+        $order_query->forDeliveryBoy(auth()->user()->id);
 
 
         $delivery_boy = DeliveryBoy::where('user_id', $id)->first();
 
         return response()->json([
-            'completed_delivery' => Order::where('assign_delivery_boy', $id)->where('delivery_status', 'delivered')->count(),
-            'pending_delivery' => Order::where('assign_delivery_boy', $id)->where('delivery_status', '!=', 'delivered')->where('delivery_status', '!=', 'cancelled')->where('cancel_request', '0')->count(),
+            'completed_delivery' => Order::forDeliveryBoy(auth()->user()->id)->where('delivery_status', 'delivered')->count(),
+            'pending_delivery' => Order::forDeliveryBoy(auth()->user()->id)->where('delivery_status', '!=', 'delivered')->where('delivery_status', '!=', 'cancelled')->where('cancel_request', '0')->count(),
             'total_collection' => format_price($delivery_boy->total_collection),
             'total_earning' => format_price($delivery_boy->total_earning),
-            'cancelled' => Order::where('assign_delivery_boy', $id)->where('delivery_status', 'cancelled')->count(),
-            'on_the_way' => Order::where('assign_delivery_boy', $id)->where('delivery_status', 'on_the_way')->where('cancel_request', '0')->count(),
-            'picked' => Order::where('assign_delivery_boy', $id)->where('delivery_status', 'picked_up')->where('cancel_request', '0')->count(),
-            'assigned' => Order::where('assign_delivery_boy', $id)->where('delivery_status', 'pending')->where('cancel_request', '0')->count(),
+            'cancelled' => Order::forDeliveryBoy(auth()->user()->id)->where('delivery_status', 'cancelled')->count(),
+            'on_the_way' => Order::forDeliveryBoy(auth()->user()->id)->where('delivery_status', 'on_the_way')->where('cancel_request', '0')->count(),
+            'picked' => Order::forDeliveryBoy(auth()->user()->id)->where('delivery_status', 'picked_up')->where('cancel_request', '0')->count(),
+            'assigned' => Order::forDeliveryBoy(auth()->user()->id)->where('delivery_status', 'pending')->where('cancel_request', '0')->count(),
 
         ]);
     }
@@ -52,7 +53,7 @@ class DeliveryBoyController extends Controller
     {
 
         $order_query = Order::query();
-        $order_query->where('assign_delivery_boy', $id);
+        $order_query->forDeliveryBoy(auth()->user()->id);
         $order_query->where(function ($query) {
             $query->where(function ($q) {
                 $q->where('delivery_status', 'pending')
@@ -78,7 +79,7 @@ class DeliveryBoyController extends Controller
         $order_query->where('delivery_status', 'picked_up');
         $order_query->where('cancel_request', '0');
 
-        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->where('assign_delivery_boy', $id)->latest('delivery_history_date')->paginate(10));
+        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->forDeliveryBoy(auth()->user()->id)->latest('delivery_history_date')->paginate(10));
     }
 
     /**
@@ -93,7 +94,7 @@ class DeliveryBoyController extends Controller
         $order_query->where('delivery_status', 'on_the_way');
         $order_query->where('cancel_request', '0');
 
-        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->where('assign_delivery_boy', $id)->latest('delivery_history_date')->paginate(10));
+        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->forDeliveryBoy(auth()->user()->id)->latest('delivery_history_date')->paginate(10));
     }
 
     /**
@@ -132,7 +133,7 @@ class DeliveryBoyController extends Controller
 
         }
 
-        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->where('assign_delivery_boy', $id)->latest('delivery_history_date')->paginate(10));
+        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->forDeliveryBoy(auth()->user()->id)->latest('delivery_history_date')->paginate(10));
     }
 
     /**
@@ -148,7 +149,7 @@ class DeliveryBoyController extends Controller
         $order_query->where('delivery_status', '!=', 'cancelled');
         $order_query->where('cancel_request', '0');
 
-        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->where('assign_delivery_boy', $id)->latest('delivery_history_date')->paginate(10));
+        return new DeliveryBoyPurchaseHistoryMiniCollection($order_query->forDeliveryBoy(auth()->user()->id)->latest('delivery_history_date')->paginate(10));
     }
 
     /**
@@ -187,7 +188,7 @@ class DeliveryBoyController extends Controller
 
         }
 
-        return new PurchaseHistoryMiniCollection($order_query->where('assign_delivery_boy', $id)->latest()->paginate(10));
+        return new PurchaseHistoryMiniCollection($order_query->forDeliveryBoy(auth()->user()->id)->latest()->paginate(10));
     }
 
     /**
@@ -288,6 +289,16 @@ class DeliveryBoyController extends Controller
      */
     public function change_delivery_status(Request $request) {
         $order = Order::find($request->order_id);
+
+        // Only the delivery boy this order is assigned to, and only if the
+        // order belongs to the seller they are bound to.
+        if (!DeliveryBoy::handles_order(auth()->user()->id, $order)) {
+            return response()->json([
+                'result'  => false,
+                'message' => translate('This order does not belong to you')
+            ], 403);
+        }
+
         $order->delivery_viewed = '0';
         $order->delivery_status = $request->status;
         $order->save();
@@ -322,9 +333,11 @@ class DeliveryBoyController extends Controller
             }
             $delivery_boy = DeliveryBoy::where('user_id', $request->delivery_boy_id)->first();
 
-            if (get_setting('delivery_boy_payment_type') == 'commission') {
-                $delivery_history->earning = get_setting('delivery_boy_commission');
-                $delivery_boy->total_earning += get_setting('delivery_boy_commission');
+            $pay = SellerDeliveryConfig::for_delivery_boy($request->delivery_boy_id);
+
+            if ($pay['payment_type'] == 'commission') {
+                $delivery_history->earning = $pay['commission'];
+                $delivery_boy->total_earning += $pay['commission'];
             }
             if ($order->payment_type == 'cash_on_delivery') {
                 $delivery_history->collection = $order->grand_total;
@@ -363,6 +376,13 @@ class DeliveryBoyController extends Controller
     {
         $order =  Order::find($id);
 
+        if (!DeliveryBoy::handles_order(auth()->user()->id, $order)) {
+            return response()->json([
+                'result'  => false,
+                'message' => translate('This order does not belong to you')
+            ], 403);
+        }
+
         $order->cancel_request = 1;
         $order->cancel_request_at = date('Y-m-d H:i:s');
         $order->save();
@@ -375,13 +395,21 @@ class DeliveryBoyController extends Controller
 
     public function details($id)
     {
-        $order_detail = Order::where('id', $id)->where('assign_delivery_boy', auth()->user()->id)->get();
+        $order_detail = Order::where('id', $id)->forDeliveryBoy(auth()->user()->id)->get();
         return new PurchaseHistoryCollection($order_detail);
     }
 
     public function items($id)
     {
-        $order_id = Order::select('id')->where('id', $id)->where('assign_delivery_boy', auth()->user()->id)->first();
+        $order_id = Order::select('id')->where('id', $id)->forDeliveryBoy(auth()->user()->id)->first();
+
+        if ($order_id == null) {
+            return response()->json([
+                'result'  => false,
+                'message' => translate('This order does not belong to you')
+            ], 403);
+        }
+
         $order_query = OrderDetail::where('order_id', $order_id->id);
         return new PurchaseHistoryItemsCollection($order_query->get());
     }

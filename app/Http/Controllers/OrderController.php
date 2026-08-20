@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\AffiliateController;
 use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Models\DeliveryBoy;
 use App\Models\Cart;
 use App\Models\Address;
 use App\Models\Product;
@@ -111,6 +112,7 @@ class OrderController extends Controller
         $order_shipping_address = json_decode($order->shipping_address);
         $delivery_boys = User::where('city', $order_shipping_address->city)
             ->where('user_type', 'delivery_boy')
+            ->whereIn('id', DeliveryBoy::forSeller($order->seller_id)->pluck('user_id'))
             ->get();
 
         $order->viewed = 1;
@@ -366,6 +368,11 @@ class OrderController extends Controller
     public function update_delivery_status(Request $request)
     {
         $order = Order::findOrFail($request->order_id);
+
+        if (Auth::user()->user_type == 'delivery_boy' && !DeliveryBoy::handles_order(Auth::user()->id, $order)) {
+            return 0;
+        }
+
         $order->delivery_viewed = '0';
         $order->delivery_status = $request->status;
         $order->save();
@@ -533,6 +540,12 @@ class OrderController extends Controller
         if (addon_is_activated('delivery_boy')) {
 
             $order = Order::findOrFail($request->order_id);
+
+            // A delivery boy only ever serves the seller they are bound to.
+            if (!DeliveryBoy::may_be_assigned_to($request->delivery_boy, $order)) {
+                return 0;
+            }
+
             $order->assign_delivery_boy = $request->delivery_boy;
             $order->delivery_history_date = date("Y-m-d H:i:s");
             $order->save();

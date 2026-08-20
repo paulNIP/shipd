@@ -80,7 +80,7 @@
 
                                 $pickup_point_list = array();
                                 if (get_setting('pickup_point') == 1) {
-                                    $pickup_point_list = get_all_pickup_points();
+                                    $pickup_point_list = get_pickup_points_for_seller(get_admin()->id);
                                 }
                             @endphp
 
@@ -329,7 +329,12 @@
                                                             </div>
                                                             @endif
                                                             <!-- Local Pickup -->
-                                                            @if ($pickup_point_list)
+                                                            @php
+                                                                $seller_pickup_point_list = get_setting('pickup_point') == 1
+                                                                    ? get_pickup_points_for_seller($key)
+                                                                    : array();
+                                                            @endphp
+                                                            @if (count($seller_pickup_point_list) > 0)
                                                                 <div class="col-6">
                                                                     <label class="aiz-megabox d-block bg-white mb-0">
                                                                         <input
@@ -349,7 +354,7 @@
                                                         </div>
 
                                                         <!-- Pickup Point List -->
-                                                        @if ($pickup_point_list)
+                                                        @if (count($seller_pickup_point_list) > 0)
                                                             <div class="mt-4 pickup_point_id_{{ $key }} d-none">
                                                                 <select
                                                                     class="form-control aiz-selectpicker rounded-0"
@@ -357,7 +362,7 @@
                                                                     data-live-search="true"
                                                                 >
                                                                     <option>{{ translate('Select your nearest pickup point')}}</option>
-                                                                        @foreach ($pickup_point_list as $pick_up_point)
+                                                                        @foreach ($seller_pickup_point_list as $pick_up_point)
                                                                         <option
                                                                             value="{{ $pick_up_point->id }}"
                                                                             data-content="<span class='d-block'>

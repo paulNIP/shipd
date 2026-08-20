@@ -2120,7 +2120,7 @@ if (!function_exists('get_delivery_boy_total_completed_delivery')) {
     function get_delivery_boy_total_completed_delivery()
     {
         $delivery_boy_delivery_query = Order::query();
-        return  $delivery_boy_delivery_query->where('assign_delivery_boy', Auth::user()->id)
+        return  $delivery_boy_delivery_query->forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', 'delivered')
             ->count();
     }
@@ -2131,7 +2131,7 @@ if (!function_exists('get_delivery_boy_total_pending_delivery')) {
     function get_delivery_boy_total_pending_delivery()
     {
         $delivery_boy_delivery_query = Order::query();
-        return  $delivery_boy_delivery_query->where('assign_delivery_boy', Auth::user()->id)
+        return  $delivery_boy_delivery_query->forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', '!=', 'delivered')
             ->where('delivery_status', '!=', 'cancelled')
             ->where('cancel_request', '0')
@@ -2144,7 +2144,7 @@ if (!function_exists('get_delivery_boy_total_cancelled_delivery')) {
     function get_delivery_boy_total_cancelled_delivery()
     {
         $delivery_boy_delivery_query = Order::query();
-        return  $delivery_boy_delivery_query->where('assign_delivery_boy', Auth::user()->id)
+        return  $delivery_boy_delivery_query->forDeliveryBoy(Auth::user()->id)
             ->where('delivery_status', 'cancelled')
             ->count();
     }
@@ -2255,6 +2255,23 @@ if (!function_exists('get_all_pickup_points')) {
     {
         $pickup_points_query = PickupPoint::query();
         return  $pickup_points_query->isActive()->get();
+    }
+}
+
+// Pickup points a customer may choose for one seller's goods. A seller offers
+// their own points; in-house goods use the platform's own points.
+if (!function_exists('get_pickup_points_for_seller')) {
+    function get_pickup_points_for_seller($seller_id)
+    {
+        $admin = get_admin();
+
+        // Note: go through query() first - the PreventDemoModeChanges trait
+        // defines its own static isActive(), which shadows the model scope.
+        if ($admin && (int) $seller_id === (int) $admin->id) {
+            return PickupPoint::query()->isActive()->ownedByPlatform()->get();
+        }
+
+        return PickupPoint::query()->isActive()->forSeller($seller_id)->get();
     }
 }
 

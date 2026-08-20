@@ -39,6 +39,7 @@
                     <th>{{translate('Name')}}</th>
                     <th data-breakpoints="lg">{{translate('Email Address')}}</th>
                     <th data-breakpoints="lg">{{translate('Phone')}}</th>
+                    <th>{{translate('Seller')}}</th>
                     <th>{{translate('Earning')}}</th>
                     <th>{{translate('Collection')}}</th>
                     <th width="10%">{{translate('Options')}}</th>
@@ -51,7 +52,13 @@
                     <td>{{ ($key+1) + ($delivery_boys->currentPage() - 1)*$delivery_boys->perPage() }}</td>
                     <td>@if($delivery_boy->user->banned == 1) <i class="las la-ban text-danger" aria-hidden="true"></i> @endif {{$delivery_boy->user->name}}</td>
                     <td>{{$delivery_boy->user->email}}</td>
-                    <td>{{$delivery_boy->user->phone}}</td>
+                    <td>
+                        @if ($delivery_boy->seller)
+                            {{ $delivery_boy->seller->name }}@if($delivery_boy->seller->user_type == 'admin') <span class="text-muted">({{ translate('In-house') }})</span>@endif
+                        @else
+                            <span class="badge badge-inline badge-danger">{{ translate('Unassigned') }}</span>
+                        @endif
+                    </td>
                     <td>
                         {{ single_price($delivery_boy->total_earning) }}
                     </td>

@@ -21,7 +21,7 @@ class PickupPointController extends Controller
     public function index(Request $request)
     {
         $sort_search =null;
-        $pickup_points = PickupPoint::orderBy('created_at', 'desc');
+        $pickup_points = PickupPoint::with('seller')->orderBy('created_at', 'desc');
         if ($request->has('search')){
             $sort_search = $request->search;
             $pickup_points = $pickup_points->where('name', 'like', '%'.$sort_search.'%');
